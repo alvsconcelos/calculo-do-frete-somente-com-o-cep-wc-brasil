@@ -1,0 +1,26 @@
+# SVN working copy metadata
+.svn/
+
+# Composer dependencies (installed locally, not committed)
+vendor/
+
+# Compiled translation binaries (generated from .po files)
+*.mo
+
+# Node.js
+node_modules/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editor directories and files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# PHP test artifacts
+.phpunit.result.cache
