@@ -15,13 +15,15 @@
  * @wordpress-plugin
  * Plugin Name:       Cálculo do frete somente com o CEP - WC Brasil
  * Description:       Este plugin permite à calculadora de fretes do Woocommerce identificar o Estado (UF) do cliente somente com o CEP.
- * Version:           1.1.3
+ * Version:           1.2.0
  * Author:            Alvaro Vasconcelos - @alvsconcelos
  * Author URI:        mailto:ialvsconcelos@gmail.com
  * License:           GPL-3.0+
  * License URI:       http://www.gnu.org/licenses/gpl-3.0.txt
  * Text Domain:       wc-br-shipping-only-with-cep
  * Domain Path:       /languages
+ * Requires PHP:      7.4
+ * Requires Plugins:  woocommerce
  */
 
 // If this file is called directly, abort.
@@ -34,7 +36,7 @@ if ( ! defined( 'WPINC' ) ) {
  * Start at version 1.0.0 and use SemVer - https://semver.org
  * Rename this for your plugin and update it as you release new versions.
  */
-define( 'WC_BR_SHIPPING_ONLY_WITH_CEP_VERSION', '1.1.3' );
+define( 'WC_BR_SHIPPING_ONLY_WITH_CEP_VERSION', '1.2.0' );
 
 /**
  * Plugin root path

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         colors="true"
+         displayDetailsOnTestsThatTriggerWarnings="true"
+         displayDetailsOnTestsThatTriggerDeprecations="true">
+    <testsuites>
+        <testsuite name="Plugin Test Suite">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>trunk</directory>
+        </include>
+        <exclude>
+            <directory>trunk/languages</directory>
+            <directory>trunk/admin/css</directory>
+            <directory>trunk/admin/js</directory>
+            <directory>trunk/public/css</directory>
+            <directory>trunk/public/js</directory>
+            <file>trunk/index.php</file>
+            <file>trunk/admin/index.php</file>
+            <file>trunk/includes/index.php</file>
+            <file>trunk/public/index.php</file>
+        </exclude>
+    </source>
+</phpunit>
