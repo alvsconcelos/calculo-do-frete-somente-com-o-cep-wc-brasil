@@ -26,7 +26,7 @@ class PublicTest extends TestCase
 
         $this->public = new WC_Br_Shipping_Only_With_Cep_Public(
             'wc-br-shipping-only-with-cep',
-            '1.2.0'
+            '1.3.3'
         );
     }
 
@@ -142,10 +142,6 @@ class PublicTest extends TestCase
 
         // Build a minimal WC() stub: WC()->shipping->reset_shipping() and
         // WC()->customer->set_location() / save() must be callable.
-        $customer = $this->createMock(stdClass::class);
-        $customer->method('__call')->willReturnCallback(function (string $method): void {});
-
-        // Use a real anonymous-class stub so PHPUnit can set expectations.
         $customerMock = new class {
             public ?array $locationArgs = null;
             public bool $saved = false;

@@ -119,10 +119,23 @@ class WC_Br_Shipping_Only_With_Cep_Admin
 
 	public function filter_plugin_links($links)
 	{
-		$url = admin_url('admin.php?page=wc-settings&tab=shipping&section=options#shippingonlywithcep_mask');
-		$settings_link = "<a href='$url'>Configurações</a>";
+		if (!is_array($links)) {
+			$links = array();
+		}
 
-		array_unshift($links, $settings_link);
+		$url = admin_url('admin.php?page=wc-settings&tab=shipping&section=options#shippingonlywithcep_mask');
+		$settings_link = '<a href="' . esc_url($url) . '">Configurações</a>';
+		$label = esc_html__('Donate', 'wc-br-shipping-only-with-cep');
+
+		if (WC_Br_Shipping_Only_With_Cep_Donation_Notice::uses_pix_donation()) {
+			$donate_link = '<a href="#wcsowc-pix-modal" class="wcsowc-plugin-action-donate wcsowc-pix-open" aria-haspopup="dialog" aria-controls="wcsowc-pix-modal">'
+				. $label . '</a>';
+		} else {
+			$donate_link = '<a href="' . esc_url(WC_Br_Shipping_Only_With_Cep_Donation_Notice::PAYPAL_URL) . '" class="wcsowc-plugin-action-donate wcsowc-plugin-action-donate--paypal" target="_blank" rel="noopener noreferrer">'
+				. $label . '</a>';
+		}
+
+		array_unshift($links, $donate_link, $settings_link);
 		return $links;
 	}
 

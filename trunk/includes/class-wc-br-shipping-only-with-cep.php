@@ -70,7 +70,7 @@ class WC_Br_Shipping_Only_With_Cep {
 		if ( defined( 'WC_BR_SHIPPING_ONLY_WITH_CEP_VERSION' ) ) {
 			$this->version = WC_BR_SHIPPING_ONLY_WITH_CEP_VERSION;
 		} else {
-			$this->version = '1.0.0';
+			$this->version = '1.3.3';
 		}
 		$this->plugin_name = 'wc-br-shipping-only-with-cep';
 
@@ -122,6 +122,16 @@ class WC_Br_Shipping_Only_With_Cep {
 		 */
 		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'public/class-wc-br-shipping-only-with-cep-public.php';
 
+		/**
+		 * The class responsible for lifecycle options, order counting and HPOS compatibility.
+		 */
+		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/class-wc-br-shipping-only-with-cep-lifecycle.php';
+
+		/**
+		 * The class responsible for the admin donation notice and its AJAX dismiss handler.
+		 */
+		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'admin/class-wc-br-shipping-only-with-cep-donation-notice.php';
+
 		$this->loader = new WC_Br_Shipping_Only_With_Cep_Loader();
 
 	}
@@ -152,9 +162,14 @@ class WC_Br_Shipping_Only_With_Cep {
 	 */
 	private function define_admin_hooks() {
 		$plugin_admin = new WC_Br_Shipping_Only_With_Cep_Admin( $this->get_plugin_name(), $this->get_version() );
-		
+
+		WC_Br_Shipping_Only_With_Cep_Donation_Notice::init();
+
 		$this->loader->add_action( 'admin_init', $plugin_admin, 'check_woocommerce' );
-		$this->loader->add_filter( 'plugin_action_links_calculo-do-frete-somente-com-o-cep-wc-brasil/wc-br-shipping-only-with-cep.php', $plugin_admin, 'filter_plugin_links', 10, 1);
+		$plugin_file = defined( 'WC_BR_SHIPPING_ONLY_WITH_CEP_PLUGIN_FILE' )
+			? WC_BR_SHIPPING_ONLY_WITH_CEP_PLUGIN_FILE
+			: dirname( __DIR__ ) . '/wc-br-shipping-only-with-cep.php';
+		$this->loader->add_filter( 'plugin_action_links_' . plugin_basename( $plugin_file ), $plugin_admin, 'filter_plugin_links', 10, 1);
 		$this->loader->add_filter( 'woocommerce_shipping_settings', $plugin_admin, 'filter_woocommerce_shipping_options', 10, 1);
 	}
 

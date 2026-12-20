@@ -4,7 +4,7 @@
 # Alvaro Vasconcelos <ialvsconcelos@gmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: Cálculo do frete somente com o CEP - WC Brasil 1.2.0\n"
+"Project-Id-Version: Cálculo do frete somente com o CEP - WC Brasil 1.3.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/calculo-do-frete-somente-com-o-cep-wc-brasil\n"
 "POT-Creation-Date: 2026-03-15T00:00:00+00:00\n"
 "PO-Revision-Date: 2026-03-15T00:00:00+00:00\n"
@@ -33,3 +33,42 @@ msgstr "Ativar máscara no campo de CEP"
 #: admin/class-wc-br-shipping-only-with-cep-admin.php:139
 msgid "Ativa a máscara de dígitos no campo de CEP."
 msgstr "Ativa a máscara de dígitos no campo de CEP."
+
+#. Plugin action link label.
+msgid "Donate"
+msgstr "Doar"
+
+msgid "free"
+msgstr "gratuito"
+
+msgid "more than %s order"
+msgid_plural "more than %s orders"
+msgstr[0] "mais de %s pedido"
+msgstr[1] "mais de %s pedidos"
+
+msgid "I know this %1$s plugin has already helped your store — that’s %2$s along the way."
+msgstr "Eu sei que esse plugin %1$s já ajudou sua loja — foram %2$s com ele no caminho."
+
+msgid "Want to support the creator and maintainer with a coffee via %s?"
+msgstr "Que tal dar uma força pro criador e mantenedor com um cafezinho via %s?"
+
+msgid "Any amount helps. If now’s not a good time, no worries."
+msgstr "Qualquer valor já ajuda. Se agora não rolar, de boa."
+
+msgid "I know this %s plugin has already helped your store."
+msgstr "Eu sei que esse plugin %s já ajudou sua loja."
+
+msgid "No pressure — if now’s not a good time, no worries."
+msgstr "Sem pressão — se agora não rolar, de boa."
+
+msgid "PayPal"
+msgstr "PayPal"
+
+msgid "Support with PayPal"
+msgstr "Apoiar com PayPal"
+
+msgid "Don’t show again"
+msgstr "Não mostrar novamente"
+
+msgid "Could not dismiss this notice right now. Please try again."
+msgstr "Não foi possível fechar o aviso agora. Tente novamente."

@@ -59,6 +59,7 @@ Os testes usam [PHPUnit 10](https://phpunit.de) e [Brain\Monkey](https://brain-w
 ```
 .
 ├── trunk/              # Código do plugin (sincronizado com SVN/WordPress.org)
+│   ├── assets/
 │   ├── includes/
 │   ├── admin/
 │   ├── public/
@@ -71,6 +72,24 @@ Os testes usam [PHPUnit 10](https://phpunit.de) e [Brain\Monkey](https://brain-w
 ```
 
 ## Changelog
+
+### 1.3.3
+- Removido o link secundário de doação: lojas com moeda BRL usam somente PIX e lojas com outras moedas usam somente PayPal no banner e no link Doar/Donate
+- Fluxo PayPal espelhado do add-to-cart, com strings em inglês e tradução pt_BR
+
+### 1.3.2
+- Link Doar nas ações do plugin, sempre visível mesmo após fechar o banner; abre o modal PIX na lista de plugins
+- Tradução do rótulo do link para português do Brasil (`Doar`)
+
+### 1.3.1
+- Texto do banner de apoio atualizado para um tom mais informal e conversacional em português do Brasil
+
+### 1.3.0
+- Testado e compatível com WordPress 7.2 e WooCommerce 11.4.1; compatibilidade HPOS declarada
+- Registro de instalação/atualização nas options `wcsowc_installed_at`, `wcsowc_updated_at` e `wcsowc_version`
+- Contagem de pedidos pagos (`processing` e `completed`) desde a instalação via `wc_get_orders()`, com fallback para metade do total e cache de 12 horas
+- Banner administrativo de apoio via PIX, com copy recomendada, modal com QR Code, chave e código copia e cola; fechamento permanente por usuário via AJAX
+- Assets locais do banner (CSS, JavaScript e QR Code), sem chamadas externas de rastreamento
 
 ### 1.2.0
 - Testado e compatível com WordPress 6.9.4 e WooCommerce 9.x / 10.x
