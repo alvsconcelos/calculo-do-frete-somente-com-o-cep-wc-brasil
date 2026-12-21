@@ -98,8 +98,11 @@ O plugin foi desenvolvido para o carrinho clássico (shortcode `[woocommerce_car
 * Corrigido o timestamp do ciclo de vida: argumentos de hook como false ou string vazia agora usam o horário atual em vez de gravar 0.
 * Contagem de pedidos pagos (processing e completed) via wc_get_orders(), com cache de 12 horas e compatibilidade HPOS declarada.
 * Banner administrativo de apoio com fechamento permanente por usuário via AJAX e assets locais (CSS, JavaScript e QR Code), sem chamadas externas de rastreamento.
-* Desinstalação limpa options do plugin, user meta de fechamento do banner e transients de contagem de pedidos.
-* Lógica pública de cálculo do frete/CEP inalterada.
+* Desinstalação limpa options do plugin (incluindo a opção da máscara de CEP), user meta de fechamento do banner e transients de contagem de pedidos.
+* Verificação de segurança e compatibilidade com WordPress 7.2, WooCommerce 11.4.1 e PHP 8.x: AJAX de fechamento com nonce + capability (sem nopriv); sem caminhos de unserialize, eval ou include remoto.
+* Correção da normalização de CEP: preg_replace com delimitadores válidos e comparação por inteiros, para comportamento estável no PHP 8.
+* Compatibilidade confirmada com WordPress 7.2 e WooCommerce 11.4.1 (HPOS).
+* Lógica pública de cálculo do frete/CEP preservada (apenas o hardening de entrada do CEP).
 
 = 1.2.0 =
 * Atualizado: testado e compatível com WordPress 6.9.4 e WooCommerce 9.x / 10.x.
@@ -123,7 +126,7 @@ O plugin foi desenvolvido para o carrinho clássico (shortcode `[woocommerce_car
 == Upgrade Notice ==
 
 = 1.3.3 =
-Adiciona o banner de apoio com fechamento por usuário, modal PIX e link Doar/Donate para quem gerencia a loja. Lojas com moeda BRL mostram somente PIX; outras moedas mostram somente PayPal. Recomendada para todos os usuários.
+Adiciona o banner de apoio com fechamento por usuário, modal PIX e link Doar/Donate para quem gerencia a loja. Lojas com moeda BRL mostram somente PIX; outras moedas mostram somente PayPal. Verificada para segurança e compatibilidade com WordPress 7.2, WooCommerce 11.4.1 e PHP 8.x. Recomendada para todos os usuários.
 
 = 1.2.0 =
 Atualização de compatibilidade com WordPress 6.9.4 e WooCommerce 9.x/10.x. Recomendada para todos os usuários.

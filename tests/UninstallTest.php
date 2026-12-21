@@ -60,7 +60,7 @@ class UninstallTest extends TestCase {
 		require dirname( __DIR__ ) . '/trunk/uninstall.php';
 
 		$this->assertSame(
-			array( 'wcsowc_installed_at', 'wcsowc_updated_at', 'wcsowc_version' ),
+			array( 'wcsowc_installed_at', 'wcsowc_updated_at', 'wcsowc_version', 'shippingonlywithcep_mask' ),
 			$deleted_options
 		);
 		$this->assertCount( 1, $deleted_meta );

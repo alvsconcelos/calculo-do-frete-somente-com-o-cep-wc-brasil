@@ -19,9 +19,10 @@ class PublicTest extends TestCase
         parent::setUp();
         Monkey\setUp();
 
-        // Stub WordPress sanitize_text_field so cep_is_between() works.
+        // Stub WordPress helpers used by the public hooks.
         Monkey\Functions\stubs([
             'sanitize_text_field' => static fn(string $v): string => $v,
+            'wp_unslash'          => static fn($v) => $v,
         ]);
 
         $this->public = new WC_Br_Shipping_Only_With_Cep_Public(
@@ -69,6 +70,13 @@ class PublicTest extends TestCase
     public function testCepIsBetweenTrueOnMaxBoundary(): void
     {
         self::assertTrue($this->public->cep_is_between('19999999', '01000000', '19999999'));
+    }
+
+    public function testCepIsBetweenReturnsFalseForJunkInput(): void
+    {
+        self::assertFalse($this->public->cep_is_between('not-a-cep', '01000000', '19999999'));
+        self::assertFalse($this->public->cep_is_between('abcdefgh', '01000000', '19999999'));
+        self::assertFalse($this->public->cep_is_between('', '01000000', '19999999'));
     }
 
     // ------------------------------------------------------------------
@@ -126,6 +134,38 @@ class PublicTest extends TestCase
     public function testGetStateByCepReturnsNullForEmptyCep(): void
     {
         self::assertNull($this->public->get_state_by_cep(''));
+    }
+
+    public function testGetStateByCepHandlesFormattedAndDigitsOnlyCep(): void
+    {
+        self::assertSame('SP', $this->public->get_state_by_cep('01310-100'));
+        self::assertSame('SP', $this->public->get_state_by_cep('01310100'));
+    }
+
+    /** @dataProvider junkCepProvider */
+    public function testGetStateByCepReturnsNullForJunkOrLetterInput(string $cep): void
+    {
+        self::assertNull($this->public->get_state_by_cep($cep));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function junkCepProvider(): array
+    {
+        return [
+            'letters with hyphens' => ['not-a-cep'],
+            'letters only'         => ['abcdefgh'],
+            'symbols only'         => ['-----'],
+            'zero padded'          => ['00000-000'],
+        ];
+    }
+
+    public function testGetStateByCepResolvesStateBoundaries(): void
+    {
+        self::assertSame('AC', $this->public->get_state_by_cep('69900-000'));
+        self::assertSame('AC', $this->public->get_state_by_cep('69999-999'));
+        self::assertSame('SP', $this->public->get_state_by_cep('01000-000'));
+        self::assertSame('SP', $this->public->get_state_by_cep('19999-999'));
+        self::assertNull($this->public->get_state_by_cep('00999-999'));
     }
 
     // ------------------------------------------------------------------

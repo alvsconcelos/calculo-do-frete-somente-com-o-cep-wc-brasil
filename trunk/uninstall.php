@@ -6,7 +6,7 @@
  * order count transients created by the plugin.
  *
  * @link       mailto:ialvsconcelos@gmail.com
- * @since      1.0.0
+ * @since      1.3.3
  *
  * @package    WC_Br_Shipping_Only_With_Cep
  */
@@ -20,6 +20,7 @@ $wcsowc_options = array(
 	'wcsowc_installed_at',
 	'wcsowc_updated_at',
 	'wcsowc_version',
+	'shippingonlywithcep_mask',
 );
 
 foreach ( $wcsowc_options as $wcsowc_option ) {
