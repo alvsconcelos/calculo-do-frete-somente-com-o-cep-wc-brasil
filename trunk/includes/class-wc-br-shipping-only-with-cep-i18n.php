@@ -35,7 +35,7 @@ class WC_Br_Shipping_Only_With_Cep_i18n {
 	public function load_plugin_textdomain() {
 
 		load_plugin_textdomain(
-			'wc-br-shipping-only-with-cep',
+			'calculo-do-frete-somente-com-o-cep-wc-brasil',
 			false,
 			dirname( dirname( plugin_basename( __FILE__ ) ) ) . '/languages/'
 		);

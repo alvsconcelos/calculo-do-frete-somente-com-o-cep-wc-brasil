@@ -19,17 +19,21 @@ class DonationNoticeTest extends TestCase {
 	}
 
 	private function make_notice_state( array $overrides = array() ) {
+		$now = time();
+
 		return (object) array_merge(
 			array(
-				'is_admin'    => true,
-				'ajax'        => false,
-				'network'     => false,
-				'caps'        => array( 'manage_woocommerce' ),
-				'screen_id'   => 'dashboard',
-				'screen_base' => 'dashboard',
-				'wc_screens'  => array( 'woocommerce_page_wc-settings', 'edit-product', 'toplevel_page_woocommerce' ),
-				'user_id'     => 42,
-				'dismissed'   => false,
+				'is_admin'     => true,
+				'ajax'         => false,
+				'network'      => false,
+				'caps'         => array( 'manage_woocommerce' ),
+				'screen_id'    => 'dashboard',
+				'screen_base'  => 'dashboard',
+				'user_id'      => 42,
+				'dismissed'    => false,
+				'installed_at' => $now - ( 8 * 86400 ),
+				'currency'     => 'BRL',
+				'orders_total' => 7,
 			),
 			$overrides
 		);
@@ -64,11 +68,6 @@ class DonationNoticeTest extends TestCase {
 				);
 			}
 		);
-		Functions\when( 'wc_get_screen_ids' )->alias(
-			function () use ( $state ) {
-				return $state->wc_screens;
-			}
-		);
 		Functions\when( 'get_current_user_id' )->alias(
 			function () use ( $state ) {
 				return $state->user_id;
@@ -84,17 +83,47 @@ class DonationNoticeTest extends TestCase {
 				return $value;
 			}
 		);
+		Functions\when( 'get_option' )->alias(
+			function ( $name, $default = false ) use ( $state ) {
+				if ( 'woocommerce_currency' === $name ) {
+					return $state->currency;
+				}
+				if ( 'wcsowc_installed_at' === $name ) {
+					return null === $state->installed_at ? $default : $state->installed_at;
+				}
+				return $default;
+			}
+		);
+		Functions\when( 'absint' )->alias(
+			function ( $value ) {
+				return abs( (int) $value );
+			}
+		);
+		Functions\when( 'get_transient' )->justReturn( false );
+		Functions\when( 'set_transient' )->justReturn( true );
+		Functions\when( 'wc_get_orders' )->alias(
+			function () use ( $state ) {
+				return (object) array( 'total' => $state->orders_total );
+			}
+		);
 	}
 
-	private function stub_notice_render_dependencies( $total_orders, $currency = 'BRL' ) {
-		$options = array( 'wcsowc_installed_at' => 1700000000 );
+	private function stub_notice_render_dependencies( $total_orders, $currency = 'BRL', array $options_override = array() ) {
+		$options = array_merge(
+			array(
+				'wcsowc_installed_at'  => time() - ( 8 * 86400 ),
+				'woocommerce_currency' => $currency,
+			),
+			$options_override
+		);
 
 		Functions\when( 'get_option' )->alias(
 			function ( $name, $default = false ) use ( $options ) {
 				return array_key_exists( $name, $options ) ? $options[ $name ] : $default;
 			}
 		);
-		Functions\when( 'get_woocommerce_currency' )->justReturn( $currency );
+		// A multi-currency switcher filter returning USD must never change the donation flow.
+		Functions\when( 'get_woocommerce_currency' )->justReturn( 'USD' );
 		Functions\when( 'absint' )->alias(
 			function ( $value ) {
 				return abs( (int) $value );
@@ -139,7 +168,7 @@ class DonationNoticeTest extends TestCase {
 		);
 	}
 
-	public function test_allowed_admin_screens_cover_dashboard_plugins_and_woocommerce_only() {
+	public function test_allowed_admin_screens_are_only_dashboard_plugins_and_woo_settings() {
 		$state = $this->make_notice_state();
 		$this->stub_notice_environment( $state );
 
@@ -149,25 +178,26 @@ class DonationNoticeTest extends TestCase {
 		$state->screen_base = 'plugins';
 		$this->assertTrue( WC_Br_Shipping_Only_With_Cep_Donation_Notice::is_allowed_admin_screen() );
 
-		$state->screen_id   = 'plugin-install';
-		$state->screen_base = 'plugin-install';
-		$this->assertTrue( WC_Br_Shipping_Only_With_Cep_Donation_Notice::is_allowed_admin_screen() );
-
 		$state->screen_id   = 'woocommerce_page_wc-settings';
 		$state->screen_base = 'woocommerce_page_wc-settings';
 		$this->assertTrue( WC_Br_Shipping_Only_With_Cep_Donation_Notice::is_allowed_admin_screen() );
 
-		$state->screen_id   = 'edit-product';
-		$state->screen_base = 'edit-product';
+		$state->screen_id   = 'wc-settings';
+		$state->screen_base = 'wc-settings';
 		$this->assertTrue( WC_Br_Shipping_Only_With_Cep_Donation_Notice::is_allowed_admin_screen() );
 
-		$state->screen_id   = 'toplevel_page_woocommerce';
-		$state->screen_base = 'toplevel_page_woocommerce';
-		$this->assertTrue( WC_Br_Shipping_Only_With_Cep_Donation_Notice::is_allowed_admin_screen() );
-
-		$state->screen_id   = 'edit-post';
-		$state->screen_base = 'edit';
-		$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::is_allowed_admin_screen() );
+		foreach ( array(
+			array( 'plugin-install', 'plugin-install' ),
+			array( 'plugin-editor', 'plugin-editor' ),
+			array( 'edit-product', 'edit-product' ),
+			array( 'toplevel_page_woocommerce', 'toplevel_page_woocommerce' ),
+			array( 'woocommerce_page_wc-orders', 'woocommerce_page_wc-orders' ),
+			array( 'edit-post', 'edit' ),
+		) as $disallowed ) {
+			$state->screen_id   = $disallowed[0];
+			$state->screen_base = $disallowed[1];
+			$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::is_allowed_admin_screen(), implode( '/', $disallowed ) . ' must not show the banner.' );
+		}
 	}
 
 	public function test_notice_conditions_require_admin_capability_allowed_screen_and_not_dismissed() {
@@ -181,9 +211,9 @@ class DonationNoticeTest extends TestCase {
 		$state->caps = array( 'edit_posts' );
 		$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::should_show_donation_notice() );
 
-		$state->caps               = array( 'manage_woocommerce' );
-		$state->screen_id          = 'edit-post';
-		$state->screen_base        = 'edit';
+		$state->caps        = array( 'manage_woocommerce' );
+		$state->screen_id   = 'edit-post';
+		$state->screen_base = 'edit';
 		$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::should_show_donation_notice() );
 
 		$state->screen_id   = 'dashboard';
@@ -204,7 +234,37 @@ class DonationNoticeTest extends TestCase {
 		$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::should_show_donation_notice() );
 	}
 
-	public function test_render_notice_contains_pix_details_and_order_count() {
+	public function test_banner_usage_requires_seven_days_or_at_least_one_paid_order() {
+		$now = time();
+
+		// Fresh install (< 7 days) with zero paid orders: no banner.
+		$state = $this->make_notice_state( array( 'installed_at' => $now - 60, 'orders_total' => 0 ) );
+		$this->stub_notice_environment( $state );
+		$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::should_show_donation_notice() );
+		ob_start();
+		WC_Br_Shipping_Only_With_Cep_Donation_Notice::render_donation_notice();
+		$this->assertSame( '', ob_get_clean() );
+
+		// Fresh install with 1 paid order: banner appears.
+		$state->orders_total = 1;
+		$this->assertTrue( WC_Br_Shipping_Only_With_Cep_Donation_Notice::should_show_donation_notice() );
+
+		// Install >= 7 days old with zero paid orders: banner appears.
+		$state->installed_at = $now - ( 7 * 86400 );
+		$state->orders_total = 0;
+		$this->assertTrue( WC_Br_Shipping_Only_With_Cep_Donation_Notice::has_real_usage( $now ) );
+		$this->assertTrue( WC_Br_Shipping_Only_With_Cep_Donation_Notice::should_show_donation_notice() );
+
+		// Legacy installation without installed_at uses floor(total / 2) as usage.
+		$legacy = $this->make_notice_state( array( 'installed_at' => null, 'orders_total' => 3 ) );
+		$this->stub_notice_environment( $legacy );
+		$this->assertTrue( WC_Br_Shipping_Only_With_Cep_Donation_Notice::should_show_donation_notice() );
+
+		$legacy->orders_total = 1; // floor(1 / 2) = 0 -> no usage.
+		$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::should_show_donation_notice() );
+	}
+
+	public function test_render_notice_contains_pix_details_and_exact_order_count() {
 		$state = $this->make_notice_state();
 		$this->stub_notice_environment( $state );
 		$this->stub_notice_render_dependencies( 12 );
@@ -215,28 +275,24 @@ class DonationNoticeTest extends TestCase {
 
 		$this->assertStringContainsString( 'notice notice-info is-dismissible wcsowc-donation-notice', $html );
 		$this->assertStringContainsString( 'id="wcsowc-donation-notice"', $html );
-		$this->assertStringContainsString( '<strong class="wcsowc-highlight">gratuito</strong>', $html );
-		$this->assertStringContainsString( '<strong class="wcsowc-highlight">mais de 12 pedidos</strong>', $html );
-		$this->assertStringContainsString( 'Eu sei que esse plugin', $html );
-		$this->assertStringContainsString( 'já ajudou sua loja — foram', $html );
-		$this->assertStringContainsString( 'com ele no caminho.', $html );
+		$this->assertStringContainsString( '<strong class="wcsowc-highlight">free</strong>', $html );
+		$this->assertStringContainsString( '<strong class="wcsowc-highlight">12 orders</strong>', $html );
+		$this->assertStringContainsString( 'I know this', $html );
+		$this->assertStringContainsString( 'plugin has already helped your store — that’s', $html );
+		$this->assertStringContainsString( 'along the way.', $html );
 		$this->assertStringContainsString( '<strong class="wcsowc-highlight">PIX</strong>', $html );
-		$this->assertStringContainsString( 'Que tal dar uma força pro criador e mantenedor com um cafezinho no', $html );
-		$this->assertStringContainsString( 'Qualquer valor já ajuda. Se agora não rolar, de boa.', $html );
-		$this->assertStringNotContainsString( '100% gratuito', $html );
-		$this->assertStringNotContainsString( 'Esse plugin é', $html );
-		$this->assertStringNotContainsString( 'existe pra facilitar o dia a dia da sua loja', $html );
-		$this->assertStringNotContainsString( 'Sem pressão — se agora não rolar, de boa.', $html );
+		$this->assertStringContainsString( 'Want to support the creator and maintainer with a coffee on', $html );
+		$this->assertStringContainsString( 'Any amount helps. If now’s not a good time, no worries.', $html );
+		$this->assertStringNotContainsString( 'more than', $html );
 		$this->assertStringContainsString( 'data-nonce="nonce123"', $html );
 		$this->assertStringContainsString( 'https://example.test/wp-admin/admin-ajax.php', $html );
 		$this->assertStringContainsString( 'button-primary wcsowc-pix-open', $html );
 		$this->assertStringContainsString( 'aria-controls="wcsowc-pix-modal"', $html );
-		$this->assertStringContainsString( 'Mandar um PIX', $html );
-		$this->assertStringContainsString( 'Não mostrar novamente', $html );
-		$this->assertStringNotContainsString( 'Apoiar com PIX', $html );
-		$this->assertStringNotContainsString( 'Doar via PIX', $html );
-		$this->assertStringNotContainsString( 'picpay', strtolower( $html ) );
+		$this->assertStringContainsString( 'Send a PIX', $html );
+		$this->assertStringContainsString( 'Don’t show again', $html );
 		$this->assertStringNotContainsString( 'Prefere PicPay', $html );
+		$this->assertStringNotContainsString( 'picpay', strtolower( $html ) );
+		$this->assertStringNotContainsString( 'paypal', strtolower( $html ) );
 		$this->assertStringNotContainsString( '<a ', $html );
 		// The modal is printed once in the footer so it survives banner dismissal.
 		$this->assertStringNotContainsString( 'id="wcsowc-pix-modal"', $html );
@@ -249,14 +305,18 @@ class DonationNoticeTest extends TestCase {
 		$this->assertStringContainsString( 'value="' . WC_Br_Shipping_Only_With_Cep_Donation_Notice::PIX_KEY . '"', $modal_html );
 		$this->assertStringContainsString( WC_Br_Shipping_Only_With_Cep_Donation_Notice::PIX_EMV, $modal_html );
 		$this->assertStringContainsString( 'id="wcsowc-pix-modal"', $modal_html );
-		$this->assertStringContainsString( '<h2 id="wcsowc-pix-modal-title">Mandar um PIX</h2>', $modal_html );
-		$this->assertStringNotContainsString( 'Também é possível doar pelo', $modal_html );
-		$this->assertStringNotContainsString( 'wcsowc-modal-secondary', $modal_html );
+		$this->assertStringContainsString( '<h2 id="wcsowc-pix-modal-title">Send a PIX</h2>', $modal_html );
+		$this->assertStringContainsString( 'PIX key', $modal_html );
+		$this->assertStringContainsString( 'Copy key', $modal_html );
+		$this->assertStringContainsString( 'PIX copy-and-paste code', $modal_html );
+		$this->assertStringContainsString( 'Copy PIX code', $modal_html );
+		$this->assertStringContainsString( 'aria-label="Close"', $modal_html );
 		$this->assertStringNotContainsString( 'picpay', strtolower( $modal_html ) );
+		$this->assertStringNotContainsString( 'paypal', strtolower( $modal_html ) );
 		$this->assertStringNotContainsString( '<a ', $modal_html );
 	}
 
-	public function test_render_notice_omits_number_when_count_is_zero() {
+	public function test_render_notice_zero_orders_uses_neutral_copy_without_number() {
 		$state = $this->make_notice_state();
 		$this->stub_notice_environment( $state );
 		$this->stub_notice_render_dependencies( 0 );
@@ -265,23 +325,23 @@ class DonationNoticeTest extends TestCase {
 		WC_Br_Shipping_Only_With_Cep_Donation_Notice::render_donation_notice();
 		$html = ob_get_clean();
 
-		$this->assertStringContainsString( '<strong class="wcsowc-highlight">gratuito</strong>', $html );
-		$this->assertStringContainsString( 'Eu sei que esse plugin', $html );
-		$this->assertStringContainsString( 'já ajudou sua loja.', $html );
-		$this->assertStringContainsString( 'Que tal dar uma força pro criador e mantenedor com um cafezinho no', $html );
+		$this->assertStringContainsString( '<strong class="wcsowc-highlight">free</strong>', $html );
+		$this->assertStringContainsString( 'This', $html );
+		$this->assertStringContainsString( 'plugin is here for your store.', $html );
+		$this->assertStringContainsString( 'Want to support the creator and maintainer with a coffee on', $html );
 		$this->assertStringContainsString( '<strong class="wcsowc-highlight">PIX</strong>', $html );
-		$this->assertStringContainsString( 'Sem pressão — se agora não rolar, de boa.', $html );
-		$this->assertStringContainsString( 'Mandar um PIX', $html );
-		$this->assertStringNotContainsString( '100% gratuito', $html );
-		$this->assertStringNotContainsString( 'mais de 0', $html );
-		$this->assertStringNotContainsString( 'com ele no caminho', $html );
-		$this->assertStringNotContainsString( 'Qualquer valor já ajuda', $html );
-		$this->assertStringNotContainsString( 'mais de 0 pedidos', $html );
+		$this->assertStringContainsString( 'No pressure — if now’s not a good time, no worries.', $html );
+		$this->assertStringContainsString( 'Send a PIX', $html );
+		$this->assertStringNotContainsString( 'already helped', $html );
+		$this->assertStringNotContainsString( 'more than', $html );
+		$this->assertStringNotContainsString( '0 order', $html );
+		$this->assertStringNotContainsString( 'Any amount helps', $html );
+		$this->assertStringNotContainsString( 'along the way', $html );
 	}
 
-	public function test_render_paypal_notice_for_non_brl_currency_with_order_count() {
+	public function test_render_notice_uses_paypal_for_non_brl_currency_with_exact_order_count() {
 		foreach ( array( 'USD', 'EUR' ) as $currency ) {
-			$state = $this->make_notice_state();
+			$state = $this->make_notice_state( array( 'currency' => $currency ) );
 			$this->stub_notice_environment( $state );
 			$this->stub_notice_render_dependencies( 12, $currency );
 
@@ -293,9 +353,9 @@ class DonationNoticeTest extends TestCase {
 			$this->assertStringContainsString( 'wcsowc-donation-notice--paypal', $html );
 			$this->assertStringContainsString( 'id="wcsowc-donation-notice"', $html );
 			$this->assertStringContainsString( '<strong class="wcsowc-highlight">free</strong>', $html );
-			$this->assertStringContainsString( '<strong class="wcsowc-highlight">more than 12 orders</strong>', $html );
+			$this->assertStringContainsString( '<strong class="wcsowc-highlight">12 orders</strong>', $html );
 			$this->assertStringContainsString( 'I know this', $html );
-			$this->assertStringContainsString( 'has already helped your store — that’s', $html );
+			$this->assertStringContainsString( 'plugin has already helped your store — that’s', $html );
 			$this->assertStringContainsString( 'along the way.', $html );
 			$this->assertStringContainsString( '<strong class="wcsowc-highlight">PayPal</strong>', $html );
 			$this->assertStringContainsString( 'Want to support the creator and maintainer with a coffee via', $html );
@@ -310,10 +370,9 @@ class DonationNoticeTest extends TestCase {
 			$this->assertStringContainsString( 'target="_blank"', $html );
 			$this->assertStringContainsString( 'rel="noopener noreferrer"', $html );
 			$this->assertStringNotContainsString( 'pix', strtolower( $html ) );
-			$this->assertStringNotContainsString( 'Mandar um PIX', $html );
-			$this->assertStringNotContainsString( 'Copiar chave', $html );
-			$this->assertStringNotContainsString( 'Não mostrar novamente', $html );
-			$this->assertStringNotContainsString( 'No pressure', $html );
+			$this->assertStringNotContainsString( 'Send a PIX', $html );
+			$this->assertStringNotContainsString( 'Copy key', $html );
+			$this->assertStringNotContainsString( 'more than', $html );
 			$this->assertStringNotContainsString( 'picpay', strtolower( $html ) );
 
 			ob_start();
@@ -322,8 +381,8 @@ class DonationNoticeTest extends TestCase {
 		}
 	}
 
-	public function test_render_paypal_notice_without_number_when_count_is_zero() {
-		$state = $this->make_notice_state();
+	public function test_render_paypal_zero_orders_uses_neutral_copy_without_number() {
+		$state = $this->make_notice_state( array( 'currency' => 'USD' ) );
 		$this->stub_notice_environment( $state );
 		$this->stub_notice_render_dependencies( 0, 'USD' );
 
@@ -332,41 +391,40 @@ class DonationNoticeTest extends TestCase {
 		$html = ob_get_clean();
 
 		$this->assertStringContainsString( '<strong class="wcsowc-highlight">free</strong>', $html );
-		$this->assertStringContainsString( 'I know this', $html );
-		$this->assertStringContainsString( 'has already helped your store.', $html );
+		$this->assertStringContainsString( 'plugin is here for your store.', $html );
 		$this->assertStringContainsString( 'Want to support the creator and maintainer with a coffee via', $html );
 		$this->assertStringContainsString( '<strong class="wcsowc-highlight">PayPal</strong>', $html );
 		$this->assertStringContainsString( 'No pressure — if now’s not a good time, no worries.', $html );
 		$this->assertStringContainsString( 'Support with PayPal', $html );
 		$this->assertStringContainsString( 'Don’t show again', $html );
+		$this->assertStringNotContainsString( 'already helped', $html );
 		$this->assertStringNotContainsString( 'more than', $html );
 		$this->assertStringNotContainsString( 'Any amount helps', $html );
 		$this->assertStringNotContainsString( 'along the way', $html );
 		$this->assertStringNotContainsString( 'pix', strtolower( $html ) );
 	}
 
-	public function test_currency_detection_depends_only_on_woocommerce_store_currency() {
-		Functions\when( 'get_woocommerce_currency' )->justReturn( 'BRL' );
+	public function test_currency_detection_reads_woocommerce_option_directly() {
+		Functions\expect( 'get_woocommerce_currency' )->never();
+
+		$currency = 'BRL';
+		Functions\when( 'get_option' )->alias(
+			function ( $name, $default = false ) use ( &$currency ) {
+				return 'woocommerce_currency' === $name ? $currency : $default;
+			}
+		);
+
 		$this->assertTrue( WC_Br_Shipping_Only_With_Cep_Donation_Notice::is_brazilian_store() );
 		$this->assertTrue( WC_Br_Shipping_Only_With_Cep_Donation_Notice::uses_pix_donation() );
 
-		Functions\when( 'get_woocommerce_currency' )->justReturn( 'USD' );
-		$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::is_brazilian_store() );
-		$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::uses_pix_donation() );
-
-		Functions\when( 'get_woocommerce_currency' )->justReturn( 'EUR' );
-		$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::uses_pix_donation() );
-
-		// Empty/unknown currency falls back to the WooCommerce option; still empty means PayPal.
-		Functions\when( 'get_woocommerce_currency' )->justReturn( '' );
-		Functions\when( 'get_option' )->justReturn( 'BRL' );
+		$currency = ' brl ';
 		$this->assertTrue( WC_Br_Shipping_Only_With_Cep_Donation_Notice::is_brazilian_store() );
 
-		Functions\when( 'get_option' )->justReturn( '' );
-		$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::uses_pix_donation() );
-
-		Functions\when( 'get_option' )->justReturn( 'USD' );
-		$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::uses_pix_donation() );
+		foreach ( array( 'USD', 'EUR', '', 'UNKNOWN' ) as $non_brl ) {
+			$currency = $non_brl;
+			$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::is_brazilian_store(), $non_brl . ' must use PayPal.' );
+			$this->assertFalse( WC_Br_Shipping_Only_With_Cep_Donation_Notice::uses_pix_donation() );
+		}
 	}
 
 	public function test_non_brl_does_not_load_action_modal_assets_when_banner_is_dismissed() {
@@ -375,10 +433,10 @@ class DonationNoticeTest extends TestCase {
 				'screen_id'   => 'plugins',
 				'screen_base' => 'plugins',
 				'dismissed'   => true,
+				'currency'    => 'USD',
 			)
 		);
 		$this->stub_notice_environment( $state );
-		Functions\when( 'get_woocommerce_currency' )->justReturn( 'USD' );
 
 		$styles  = array();
 		$scripts = array();
@@ -423,14 +481,13 @@ class DonationNoticeTest extends TestCase {
 	public function test_enqueue_assets_only_loads_local_assets_when_notice_is_visible() {
 		$state = $this->make_notice_state();
 		$this->stub_notice_environment( $state );
-		Functions\when( 'get_woocommerce_currency' )->justReturn( 'BRL' );
 		Functions\when( 'plugins_url' )->alias(
 			function ( $path = '', $plugin = '' ) {
 				return 'https://example.test/wp-content/plugins/calculo-do-frete-somente-com-o-cep-wc-brasil/' . ltrim( $path, '/' );
 			}
 		);
 
-		$styles = array();
+		$styles  = array();
 		$scripts = array();
 		Functions\when( 'wp_enqueue_style' )->alias(
 			function ( $handle, $src = '', $deps = array(), $version = false ) use ( &$styles ) {
@@ -463,9 +520,10 @@ class DonationNoticeTest extends TestCase {
 	public function test_plugin_action_modal_loads_on_plugins_screen_even_when_banner_is_dismissed() {
 		$state = $this->make_notice_state(
 			array(
-				'screen_id'   => 'plugins',
-				'screen_base' => 'plugins',
-				'dismissed'   => true,
+				'screen_id'    => 'plugins',
+				'screen_base'  => 'plugins',
+				'dismissed'    => true,
+				'orders_total' => 0,
 			)
 		);
 		$this->stub_notice_environment( $state );
@@ -499,7 +557,7 @@ class DonationNoticeTest extends TestCase {
 		$html = ob_get_clean();
 
 		$this->assertStringContainsString( 'id="wcsowc-pix-modal"', $html );
-		$this->assertStringContainsString( 'Mandar um PIX', $html );
+		$this->assertStringContainsString( 'Send a PIX', $html );
 		$this->assertStringContainsString( WC_Br_Shipping_Only_With_Cep_Donation_Notice::PIX_KEY, $html );
 		$this->assertStringContainsString( WC_Br_Shipping_Only_With_Cep_Donation_Notice::PIX_EMV, $html );
 		$this->assertStringContainsString( 'wcsowc-pix-qr', $html );
@@ -509,7 +567,6 @@ class DonationNoticeTest extends TestCase {
 
 	public function test_plugin_action_modal_is_not_loaded_outside_plugins_screen_when_banner_is_dismissed() {
 		$this->stub_notice_environment( $this->make_notice_state( array( 'dismissed' => true ) ) );
-		Functions\when( 'get_woocommerce_currency' )->justReturn( 'BRL' );
 
 		$styles  = array();
 		$scripts = array();
@@ -572,7 +629,7 @@ class DonationNoticeTest extends TestCase {
 		$this->assertSame( array( 'dismissed' => true ), $success );
 	}
 
-	public function test_ajax_dismiss_rejects_invalid_nonce() {
+	public function test_ajax_dismiss_rejects_invalid_nonce_with_english_message() {
 		Functions\when( 'check_ajax_referer' )->justReturn( false );
 		Functions\when( '__' )->returnArg();
 
@@ -596,9 +653,10 @@ class DonationNoticeTest extends TestCase {
 		WC_Br_Shipping_Only_With_Cep_Donation_Notice::ajax_dismiss_donation_notice();
 
 		$this->assertSame( 403, $error[1] );
+		$this->assertSame( 'Session expired. Reload the page and try again.', $error[0]['message'] );
 	}
 
-	public function test_ajax_dismiss_rejects_user_without_store_capability() {
+	public function test_ajax_dismiss_rejects_user_without_store_capability_with_english_message() {
 		Functions\when( 'check_ajax_referer' )->justReturn( true );
 		Functions\when( 'current_user_can' )->justReturn( false );
 		Functions\when( '__' )->returnArg();
@@ -623,6 +681,27 @@ class DonationNoticeTest extends TestCase {
 		WC_Br_Shipping_Only_With_Cep_Donation_Notice::ajax_dismiss_donation_notice();
 
 		$this->assertSame( 403, $error[1] );
+		$this->assertSame( 'You do not have permission to dismiss this notice.', $error[0]['message'] );
+	}
+
+	public function test_headers_and_readmes_do_not_claim_unverified_runtime_versions() {
+		$root = dirname( __DIR__ );
+		foreach ( array(
+			$root . '/trunk/wc-br-shipping-only-with-cep.php',
+			$root . '/trunk/README.txt',
+		) as $file ) {
+			$content = file_get_contents( $file );
+			$this->assertStringNotContainsString( 'Tested up to', $content, basename( $file ) . ' must not claim an untested WP version.' );
+			$this->assertStringNotContainsString( 'WC tested up to', $content, basename( $file ) . ' must not claim an untested WooCommerce version.' );
+			$this->assertStringNotContainsString( '7.2', $content, basename( $file ) . ' must not mention 7.2.' );
+			$this->assertStringNotContainsString( '11.4.1', $content, basename( $file ) . ' must not mention 11.4.1.' );
+		}
+		$readme_md = file_get_contents( $root . '/README.md' );
+		$this->assertStringNotContainsString( 'WordPress 7.2 (testado', $readme_md );
+		$this->assertStringNotContainsString( 'WooCommerce 11.4.1 (testado', $readme_md );
+		$main = file_get_contents( $root . '/trunk/wc-br-shipping-only-with-cep.php' );
+		$this->assertStringContainsString( 'Version:           1.3.3', $main );
+		$this->assertStringContainsString( "define( 'WC_BR_SHIPPING_ONLY_WITH_CEP_VERSION', '1.3.3' );", $main );
 	}
 
 	public function test_confirmed_pix_key_and_emv_are_configured() {

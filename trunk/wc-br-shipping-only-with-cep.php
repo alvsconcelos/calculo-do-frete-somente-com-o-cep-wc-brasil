@@ -17,16 +17,14 @@
  * Description:       Este plugin permite à calculadora de fretes do Woocommerce identificar o Estado (UF) do cliente somente com o CEP.
  * Version:           1.3.3
  * Requires at least: 5.0
- * Tested up to:      7.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
  * WC requires at least: 5.0
- * WC tested up to:   11.4.1
  * Author:            Alvaro Vasconcelos - @alvsconcelos
  * Author URI:        mailto:ialvsconcelos@gmail.com
  * License:           GPL-3.0+
  * License URI:       http://www.gnu.org/licenses/gpl-3.0.txt
- * Text Domain:       wc-br-shipping-only-with-cep
+ * Text Domain:       calculo-do-frete-somente-com-o-cep-wc-brasil
  * Domain Path:       /languages
  */
 
@@ -80,7 +78,7 @@ register_deactivation_hook( __FILE__, 'deactivate_wc_br_shipping_only_with_cep' 
 require plugin_dir_path( __FILE__ ) . 'includes/class-wc-br-shipping-only-with-cep.php';
 require plugin_dir_path( __FILE__ ) . 'includes/class-wc-br-shipping-only-with-cep-lifecycle.php';
 
-add_action( 'plugins_loaded', array( 'WC_Br_Shipping_Only_With_Cep_Lifecycle', 'maybe_upgrade' ) );
+add_action( 'plugins_loaded', array( 'WC_Br_Shipping_Only_With_Cep_Lifecycle', 'maybe_upgrade_if_admin' ) );
 add_action( 'before_woocommerce_init', array( 'WC_Br_Shipping_Only_With_Cep_Lifecycle', 'declare_hpos_compatibility' ) );
 
 /**

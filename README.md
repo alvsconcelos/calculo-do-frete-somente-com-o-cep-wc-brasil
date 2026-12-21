@@ -71,25 +71,26 @@ Os testes usam [PHPUnit 10](https://phpunit.de) e [Brain\Monkey](https://brain-w
 └── phpunit.xml
 ```
 
+## Compatibilidade
+
+Os headers do plugin declaram apenas os requisitos. Não há smoke de runtime em WordPress/WooCommerce real nesta versão; as validações locais cobrem PHPUnit, lint de PHP, verificação de sintaxe Node, jsdom e ferramentas gettext.
+
 ## Changelog
 
 ### 1.3.3
-- Removido o link secundário de doação: lojas com moeda BRL usam somente PIX e lojas com outras moedas usam somente PayPal no banner e no link Doar/Donate
-- Fluxo PayPal espelhado do add-to-cart, com strings em inglês e tradução pt_BR
-
-### 1.3.2
-- Link Doar nas ações do plugin, sempre visível mesmo após fechar o banner; abre o modal PIX na lista de plugins
-- Tradução do rótulo do link para português do Brasil (`Doar`)
-
-### 1.3.1
-- Texto do banner de apoio atualizado para um tom mais informal e conversacional em português do Brasil
-
-### 1.3.0
-- Testado e compatível com WordPress 7.2 e WooCommerce 11.4.1; compatibilidade HPOS declarada
-- Registro de instalação/atualização nas options `wcsowc_installed_at`, `wcsowc_updated_at` e `wcsowc_version`
-- Contagem de pedidos pagos (`processing` e `completed`) desde a instalação via `wc_get_orders()`, com fallback para metade do total e cache de 12 horas
-- Banner administrativo de apoio via PIX, com copy recomendada, modal com QR Code, chave e código copia e cola; fechamento permanente por usuário via AJAX
-- Assets locais do banner (CSS, JavaScript e QR Code), sem chamadas externas de rastreamento
+- Banner administrativo de apoio exibido somente após uso real (instalado há pelo menos 7 dias ou pelo menos 1 pedido pago); instalações antigas sem `installed_at` usam o fallback de metade do total de pedidos pagos
+- Telas do banner restritas a dashboard, plugins e configurações do WooCommerce; contagem mostra o número exato de pedidos e o texto com zero pedidos não afirma que o plugin já ajudou a loja
+- Fluxo de doação pela option base de moeda da loja (`woocommerce_currency`): BRL usa somente PIX (banner, modal e link Doar); outras moedas, vazias ou desconhecidas usam somente PayPal (banner e link Doar/Donate), sem modal/QR/chave PIX
+- Removida a doação secundária: o **PicPay foi removido do trunk** e o `Donate link` do readme aponta para o PayPal
+- Modal PIX com QR Code, chave PIX, código copia e cola e botões de copiar; renderizado no footer para continuar abrindo pelo link Doar mesmo após fechar o banner
+- Link Doar/Donate nas ações do plugin, sempre visível para quem gerencia a loja e mesmo após fechar o banner; em BRL abre o modal PIX e em não-BRL abre o PayPal em nova aba; **Configurações** permanece e agora é string traduzível
+- Copy informal em português do Brasil no PIX mantida; textos-fonte de toda a interface em inglês com tradução pt_BR
+- i18n alinhado ao slug do WordPress.org `calculo-do-frete-somente-com-o-cep-wc-brasil`: `.pot`, `.po` e `.mo` compilado incluídos no repositório
+- Registro de ciclo de vida nas options `wcsowc_installed_at`, `wcsowc_updated_at` e `wcsowc_version`; ativação nova grava `installed_at`, upgrades antigos sem a option preservam o fallback de metade do total
+- Contagem de pedidos pagos (`processing` e `completed`) via `wc_get_orders()`, com cache de 12 horas e compatibilidade HPOS declarada
+- Banner administrativo de apoio com fechamento permanente por usuário via AJAX e assets locais (CSS, JavaScript e QR Code), sem chamadas externas de rastreamento
+- Desinstalação limpa options do plugin, user meta de fechamento do banner e transients de contagem de pedidos
+- Lógica pública de cálculo do frete/CEP inalterada
 
 ### 1.2.0
 - Testado e compatível com WordPress 6.9.4 e WooCommerce 9.x / 10.x

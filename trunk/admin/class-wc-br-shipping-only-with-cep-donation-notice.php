@@ -15,12 +15,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 
-	const AJAX_ACTION         = 'wcsowc_dismiss_donation_notice';
-	const NONCE_ACTION        = 'wcsowc_dismiss_donation_notice';
-	const USER_META_DISMISSED = 'wcsowc_donation_notice_dismissed';
-	const PIX_KEY             = '109de554-ca67-41d7-b046-59697fd801fe';
-	const PIX_EMV             = '00020126580014br.gov.bcb.pix0136109de554-ca67-41d7-b046-59697fd801fe5204000053039865802BR5918Alvaro Vasconcelos6009SAO PAULO62070503***630485CF';
-	const PAYPAL_URL          = 'https://www.paypal.com/donate/?hosted_button_id=UUF8HHCVQNG6G';
+	const AJAX_ACTION               = 'wcsowc_dismiss_donation_notice';
+	const NONCE_ACTION              = 'wcsowc_dismiss_donation_notice';
+	const USER_META_DISMISSED      = 'wcsowc_donation_notice_dismissed';
+	const PIX_KEY                  = '109de554-ca67-41d7-b046-59697fd801fe';
+	const PIX_EMV                  = '00020126580014br.gov.bcb.pix0136109de554-ca67-41d7-b046-59697fd801fe5204000053039865802BR5918Alvaro Vasconcelos6009SAO PAULO62070503***630485CF';
+	const PAYPAL_URL               = 'https://www.paypal.com/donate/?hosted_button_id=UUF8HHCVQNG6G';
+	const DONATION_MIN_INSTALL_AGE = 604800; // 7 days in seconds.
 
 	/**
 	 * Whether the PIX modal was already printed in the current request.
@@ -84,24 +85,21 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 	/**
 	 * Whether the store currency is Brazilian Real (BRL).
 	 *
-	 * Uses the WooCommerce store currency, never the admin user locale.
-	 * Falls back to the WooCommerce option when the currency function is
-	 * unavailable; unknown or empty currencies are treated as non-BRL.
+	 * Reads the base store currency directly from the WooCommerce option, never
+	 * through get_woocommerce_currency() (which multi-currency switchers can
+	 * filter per session) and never through the admin user locale. Empty or
+	 * unknown currencies are treated as non-BRL (PayPal).
 	 *
 	 * @return bool
 	 */
 	public static function is_brazilian_store() {
-		$currency = '';
+		$currency = function_exists( 'get_option' ) ? get_option( 'woocommerce_currency', '' ) : '';
 
-		if ( function_exists( 'get_woocommerce_currency' ) ) {
-			$currency = get_woocommerce_currency();
+		if ( ! is_string( $currency ) ) {
+			return false;
 		}
 
-		if ( ( ! is_string( $currency ) || '' === trim( $currency ) ) && function_exists( 'get_option' ) ) {
-			$currency = get_option( 'woocommerce_currency', '' );
-		}
-
-		return 'BRL' === strtoupper( trim( (string) $currency ) );
+		return 'BRL' === strtoupper( trim( $currency ) );
 	}
 
 	/**
@@ -116,7 +114,9 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 	/**
 	 * Whether the current admin screen is one where the notice may appear.
 	 *
-	 * Allowed screens: dashboard, plugins screens, and WooCommerce screens.
+	 * Allowed screens: dashboard (index.php), plugins (plugins.php) and the
+	 * real WooCommerce settings screens (wc-settings). Generic WooCommerce
+	 * screens, plugin-install and plugin-editor are intentionally excluded.
 	 *
 	 * @return bool
 	 */
@@ -133,21 +133,36 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 
 		$screen_id   = isset( $screen->id ) ? (string) $screen->id : '';
 		$screen_base = isset( $screen->base ) ? (string) $screen->base : '';
-		$core        = array( 'dashboard', 'plugins', 'plugin-install', 'plugin-editor' );
+		$allowed     = array( 'dashboard', 'plugins', 'woocommerce_page_wc-settings', 'wc-settings' );
 
-		if ( in_array( $screen_id, $core, true ) || in_array( $screen_base, $core, true ) ) {
+		if ( in_array( $screen_id, $allowed, true ) || in_array( $screen_base, $allowed, true ) ) {
 			return true;
 		}
 
-		if ( function_exists( 'wc_get_screen_ids' ) ) {
-			$wc_screens = array_diff( (array) wc_get_screen_ids(), array( 'profile', 'user-edit' ) );
+		return 0 === strpos( $screen_id, 'woocommerce_page_wc-settings' )
+			|| 0 === strpos( $screen_base, 'woocommerce_page_wc-settings' );
+	}
 
-			if ( in_array( $screen_id, $wc_screens, true ) || in_array( $screen_base, $wc_screens, true ) ) {
-				return true;
-			}
+	/**
+	 * Whether the store has real usage to justify showing the donation banner.
+	 *
+	 * Shown only when the plugin was installed for at least 7 days (with a
+	 * recorded installed_at) OR when there is at least 1 paid order. Old
+	 * installs without installed_at count as usage through the paid order
+	 * fallback count (floor(total / 2)).
+	 *
+	 * @param int|null $now Optional Unix timestamp (UTC) for tests or callers.
+	 * @return bool
+	 */
+	public static function has_real_usage( $now = null ) {
+		$now          = null === $now ? time() : (int) $now;
+		$installed_at = absint( get_option( WC_Br_Shipping_Only_With_Cep_Lifecycle::OPTION_INSTALLED_AT, 0 ) );
+
+		if ( $installed_at > 0 && ( $now - $installed_at ) >= self::DONATION_MIN_INSTALL_AGE ) {
+			return true;
 		}
 
-		return 0 === strpos( $screen_id, 'woocommerce_page_' ) || 0 === strpos( $screen_id, 'wc-' );
+		return WC_Br_Shipping_Only_With_Cep_Lifecycle::get_paid_orders_count() >= 1;
 	}
 
 	/**
@@ -186,7 +201,11 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 			return false;
 		}
 
-		return (bool) apply_filters( 'wcsowc_show_donation_notice', true );
+		if ( ! apply_filters( 'wcsowc_show_donation_notice', true ) ) {
+			return false;
+		}
+
+		return static::has_real_usage();
 	}
 
 	/**
@@ -275,61 +294,61 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 
 		if ( $order_count > 0 ) {
 			$orders_text = sprintf(
-				/* translators: %s: number of paid orders. */
+				/* translators: %s: exact number of paid orders. */
 				_n(
-					'mais de %s pedido',
-					'mais de %s pedidos',
+					'%s order',
+					'%s orders',
 					$order_count,
-					'wc-br-shipping-only-with-cep'
+					'calculo-do-frete-somente-com-o-cep-wc-brasil'
 				),
 				number_format_i18n( $order_count )
 			);
 		}
 
-		$free_highlight   = '<strong class="wcsowc-highlight">' . esc_html__( 'gratuito', 'wc-br-shipping-only-with-cep' ) . '</strong>';
-		$pix_highlight    = '<strong class="wcsowc-highlight">' . esc_html__( 'PIX', 'wc-br-shipping-only-with-cep' ) . '</strong>';
+		$free_highlight   = '<strong class="wcsowc-highlight">' . esc_html__( 'free', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ) . '</strong>';
+		$pix_highlight    = '<strong class="wcsowc-highlight">' . esc_html__( 'PIX', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ) . '</strong>';
 		$orders_highlight = '<strong class="wcsowc-highlight">' . esc_html( $orders_text ) . '</strong>';
 		?>
 		<div id="wcsowc-donation-notice"
 			class="notice notice-info is-dismissible wcsowc-donation-notice"
 			data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
 			data-nonce="<?php echo esc_attr( wp_create_nonce( self::NONCE_ACTION ) ); ?>"
-			data-copied-label="<?php echo esc_attr__( 'Copiado!', 'wc-br-shipping-only-with-cep' ); ?>"
-			data-copy-error-label="<?php echo esc_attr__( 'Não foi possível copiar. Selecione o texto e copie manualmente.', 'wc-br-shipping-only-with-cep' ); ?>"
-			data-dismiss-error-label="<?php echo esc_attr__( 'Não foi possível fechar o aviso agora. Tente novamente.', 'wc-br-shipping-only-with-cep' ); ?>">
+			data-copied-label="<?php echo esc_attr__( 'Copied!', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>"
+			data-copy-error-label="<?php echo esc_attr__( 'Could not copy. Select the text and copy it manually.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>"
+			data-dismiss-error-label="<?php echo esc_attr__( 'Could not dismiss this notice right now. Please try again.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>">
 			<p class="wcsowc-donation-copy">
 				<?php if ( $order_count > 0 ) : ?>
 					<?php
 					printf(
-						/* translators: 1: highlighted "gratuito", 2: highlighted paid order count. */
-						esc_html__( 'Eu sei que esse plugin %1$s já ajudou sua loja — foram %2$s com ele no caminho.', 'wc-br-shipping-only-with-cep' ),
+						/* translators: 1: highlighted "free", 2: highlighted exact paid order count. */
+						esc_html__( 'I know this %1$s plugin has already helped your store — that’s %2$s along the way.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ),
 						$free_highlight, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped when built above.
 						$orders_highlight // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped when built above.
 					);
 					echo '<br />';
 					printf(
 						/* translators: %s: highlighted "PIX". */
-						esc_html__( 'Que tal dar uma força pro criador e mantenedor com um cafezinho no %s?', 'wc-br-shipping-only-with-cep' ),
+						esc_html__( 'Want to support the creator and maintainer with a coffee on %s?', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ),
 						$pix_highlight // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped when built above.
 					);
 					echo '<br />';
-					esc_html_e( 'Qualquer valor já ajuda. Se agora não rolar, de boa.', 'wc-br-shipping-only-with-cep' );
+					esc_html_e( 'Any amount helps. If now’s not a good time, no worries.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' );
 					?>
 				<?php else : ?>
 					<?php
 					printf(
-						/* translators: %s: highlighted "gratuito". */
-						esc_html__( 'Eu sei que esse plugin %s já ajudou sua loja.', 'wc-br-shipping-only-with-cep' ),
+						/* translators: %s: highlighted "free". */
+						esc_html__( 'This %s plugin is here for your store.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ),
 						$free_highlight // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped when built above.
 					);
 					echo '<br />';
 					printf(
 						/* translators: %s: highlighted "PIX". */
-						esc_html__( 'Que tal dar uma força pro criador e mantenedor com um cafezinho no %s?', 'wc-br-shipping-only-with-cep' ),
+						esc_html__( 'Want to support the creator and maintainer with a coffee on %s?', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ),
 						$pix_highlight // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped when built above.
 					);
 					echo '<br />';
-					esc_html_e( 'Sem pressão — se agora não rolar, de boa.', 'wc-br-shipping-only-with-cep' );
+					esc_html_e( 'No pressure — if now’s not a good time, no worries.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' );
 					?>
 				<?php endif; ?>
 			</p>
@@ -339,10 +358,10 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 					class="button button-primary wcsowc-pix-open"
 					aria-haspopup="dialog"
 					aria-controls="wcsowc-pix-modal">
-					<?php esc_html_e( 'Mandar um PIX', 'wc-br-shipping-only-with-cep' ); ?>
+					<?php esc_html_e( 'Send a PIX', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>
 				</button>
 				<button type="button" class="button-link wcsowc-donation-dismiss">
-					<?php esc_html_e( 'Não mostrar novamente', 'wc-br-shipping-only-with-cep' ); ?>
+					<?php esc_html_e( 'Don’t show again', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>
 				</button>
 			</div>
 
@@ -400,29 +419,29 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 		<dialog id="wcsowc-pix-modal"
 			class="wcsowc-modal"
 			aria-labelledby="wcsowc-pix-modal-title"
-			data-copied-label="<?php echo esc_attr__( 'Copiado!', 'wc-br-shipping-only-with-cep' ); ?>"
-			data-copy-error-label="<?php echo esc_attr__( 'Não foi possível copiar. Selecione o texto e copie manualmente.', 'wc-br-shipping-only-with-cep' ); ?>">
+			data-copied-label="<?php echo esc_attr__( 'Copied!', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>"
+			data-copy-error-label="<?php echo esc_attr__( 'Could not copy. Select the text and copy it manually.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>">
 			<div class="wcsowc-modal-header">
-				<h2 id="wcsowc-pix-modal-title"><?php esc_html_e( 'Mandar um PIX', 'wc-br-shipping-only-with-cep' ); ?></h2>
+				<h2 id="wcsowc-pix-modal-title"><?php esc_html_e( 'Send a PIX', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?></h2>
 				<button type="button"
 					class="wcsowc-modal-close"
-					aria-label="<?php esc_attr_e( 'Fechar', 'wc-br-shipping-only-with-cep' ); ?>">
+					aria-label="<?php esc_attr_e( 'Close', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>">
 					<span aria-hidden="true">&times;</span>
 				</button>
 			</div>
 
 			<div class="wcsowc-modal-body">
-				<p><?php esc_html_e( 'Escaneie o QR Code ou use a chave PIX ou o código copia e cola no app do seu banco. Qualquer valor é bem-vindo.', 'wc-br-shipping-only-with-cep' ); ?></p>
+				<p><?php esc_html_e( 'Scan the QR code or use the PIX key or copy-and-paste code in your banking app. Any amount is welcome.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?></p>
 
 				<div class="wcsowc-pix-qr">
 					<img src="<?php echo esc_url( $qr_url ); ?>"
-						alt="<?php esc_attr_e( 'QR Code PIX para doação', 'wc-br-shipping-only-with-cep' ); ?>"
+						alt="<?php esc_attr_e( 'PIX QR code for donation', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>"
 						width="200"
 						height="200" />
 				</div>
 
 				<div class="wcsowc-field">
-					<label for="wcsowc-pix-key"><?php esc_html_e( 'Chave PIX', 'wc-br-shipping-only-with-cep' ); ?></label>
+					<label for="wcsowc-pix-key"><?php esc_html_e( 'PIX key', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?></label>
 					<div class="wcsowc-copy-row">
 						<input type="text"
 							id="wcsowc-pix-key"
@@ -432,13 +451,13 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 						<button type="button"
 							class="button wcsowc-copy-button"
 							data-copy-target="wcsowc-pix-key">
-							<?php esc_html_e( 'Copiar chave', 'wc-br-shipping-only-with-cep' ); ?>
+							<?php esc_html_e( 'Copy key', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>
 						</button>
 					</div>
 				</div>
 
 				<div class="wcsowc-field">
-					<label for="wcsowc-pix-emv"><?php esc_html_e( 'PIX copia e cola', 'wc-br-shipping-only-with-cep' ); ?></label>
+					<label for="wcsowc-pix-emv"><?php esc_html_e( 'PIX copy-and-paste code', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?></label>
 					<textarea id="wcsowc-pix-emv"
 						class="wcsowc-code-input"
 						rows="3"
@@ -446,7 +465,7 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 					<button type="button"
 						class="button wcsowc-copy-button"
 						data-copy-target="wcsowc-pix-emv">
-						<?php esc_html_e( 'Copiar código PIX', 'wc-br-shipping-only-with-cep' ); ?>
+						<?php esc_html_e( 'Copy PIX code', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>
 					</button>
 				</div>
 
@@ -467,59 +486,59 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 
 		if ( $order_count > 0 ) {
 			$orders_text = sprintf(
-				/* translators: %s: number of paid orders. */
+				/* translators: %s: exact number of paid orders. */
 				_n(
-					'more than %s order',
-					'more than %s orders',
+					'%s order',
+					'%s orders',
 					$order_count,
-					'wc-br-shipping-only-with-cep'
+					'calculo-do-frete-somente-com-o-cep-wc-brasil'
 				),
 				number_format_i18n( $order_count )
 			);
 		}
 
-		$free_highlight   = '<strong class="wcsowc-highlight">' . esc_html__( 'free', 'wc-br-shipping-only-with-cep' ) . '</strong>';
-		$paypal_highlight = '<strong class="wcsowc-highlight">' . esc_html__( 'PayPal', 'wc-br-shipping-only-with-cep' ) . '</strong>';
+		$free_highlight   = '<strong class="wcsowc-highlight">' . esc_html__( 'free', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ) . '</strong>';
+		$paypal_highlight = '<strong class="wcsowc-highlight">' . esc_html__( 'PayPal', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ) . '</strong>';
 		$orders_highlight = '<strong class="wcsowc-highlight">' . esc_html( $orders_text ) . '</strong>';
 		?>
 		<div id="wcsowc-donation-notice"
 			class="notice notice-info is-dismissible wcsowc-donation-notice wcsowc-donation-notice--paypal"
 			data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
 			data-nonce="<?php echo esc_attr( wp_create_nonce( self::NONCE_ACTION ) ); ?>"
-			data-dismiss-error-label="<?php echo esc_attr__( 'Could not dismiss this notice right now. Please try again.', 'wc-br-shipping-only-with-cep' ); ?>">
+			data-dismiss-error-label="<?php echo esc_attr__( 'Could not dismiss this notice right now. Please try again.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>">
 			<p class="wcsowc-donation-copy">
 				<?php if ( $order_count > 0 ) : ?>
 					<?php
 					printf(
-						/* translators: 1: highlighted "free", 2: highlighted paid order count. */
-						esc_html__( 'I know this %1$s plugin has already helped your store — that’s %2$s along the way.', 'wc-br-shipping-only-with-cep' ),
+						/* translators: 1: highlighted "free", 2: highlighted exact paid order count. */
+						esc_html__( 'I know this %1$s plugin has already helped your store — that’s %2$s along the way.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ),
 						$free_highlight, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped when built above.
 						$orders_highlight // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped when built above.
 					);
 					echo '<br />';
 					printf(
 						/* translators: %s: highlighted "PayPal". */
-						esc_html__( 'Want to support the creator and maintainer with a coffee via %s?', 'wc-br-shipping-only-with-cep' ),
+						esc_html__( 'Want to support the creator and maintainer with a coffee via %s?', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ),
 						$paypal_highlight // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped when built above.
 					);
 					echo '<br />';
-					esc_html_e( 'Any amount helps. If now’s not a good time, no worries.', 'wc-br-shipping-only-with-cep' );
+					esc_html_e( 'Any amount helps. If now’s not a good time, no worries.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' );
 					?>
 				<?php else : ?>
 					<?php
 					printf(
 						/* translators: %s: highlighted "free". */
-						esc_html__( 'I know this %s plugin has already helped your store.', 'wc-br-shipping-only-with-cep' ),
+						esc_html__( 'This %s plugin is here for your store.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ),
 						$free_highlight // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped when built above.
 					);
 					echo '<br />';
 					printf(
 						/* translators: %s: highlighted "PayPal". */
-						esc_html__( 'Want to support the creator and maintainer with a coffee via %s?', 'wc-br-shipping-only-with-cep' ),
+						esc_html__( 'Want to support the creator and maintainer with a coffee via %s?', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ),
 						$paypal_highlight // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped when built above.
 					);
 					echo '<br />';
-					esc_html_e( 'No pressure — if now’s not a good time, no worries.', 'wc-br-shipping-only-with-cep' );
+					esc_html_e( 'No pressure — if now’s not a good time, no worries.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' );
 					?>
 				<?php endif; ?>
 			</p>
@@ -529,10 +548,10 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 					href="<?php echo esc_url( self::PAYPAL_URL ); ?>"
 					target="_blank"
 					rel="noopener noreferrer">
-					<?php esc_html_e( 'Support with PayPal', 'wc-br-shipping-only-with-cep' ); ?>
+					<?php esc_html_e( 'Support with PayPal', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>
 				</a>
 				<button type="button" class="button-link wcsowc-donation-dismiss">
-					<?php esc_html_e( 'Don’t show again', 'wc-br-shipping-only-with-cep' ); ?>
+					<?php esc_html_e( 'Don’t show again', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ); ?>
 				</button>
 			</div>
 		</div>
@@ -547,7 +566,7 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 	public static function ajax_dismiss_donation_notice() {
 		if ( ! check_ajax_referer( self::NONCE_ACTION, 'nonce', false ) ) {
 			wp_send_json_error(
-				array( 'message' => __( 'Sessão expirada. Recarregue a página e tente novamente.', 'wc-br-shipping-only-with-cep' ) ),
+				array( 'message' => __( 'Session expired. Reload the page and try again.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ) ),
 				403
 			);
 			return;
@@ -555,7 +574,7 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 
 		if ( ! static::can_manage_store() ) {
 			wp_send_json_error(
-				array( 'message' => __( 'Você não tem permissão para fechar este aviso.', 'wc-br-shipping-only-with-cep' ) ),
+				array( 'message' => __( 'You do not have permission to dismiss this notice.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ) ),
 				403
 			);
 			return;
@@ -565,7 +584,7 @@ class WC_Br_Shipping_Only_With_Cep_Donation_Notice {
 
 		if ( $user_id <= 0 ) {
 			wp_send_json_error(
-				array( 'message' => __( 'Usuário não identificado.', 'wc-br-shipping-only-with-cep' ) ),
+				array( 'message' => __( 'User not identified.', 'calculo-do-frete-somente-com-o-cep-wc-brasil' ) ),
 				403
 			);
 			return;

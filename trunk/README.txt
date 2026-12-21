@@ -3,16 +3,16 @@ Contributors: alvsconcelos
 Donate link: https://www.paypal.com/donate/?hosted_button_id=UUF8HHCVQNG6G
 Tags: woocommerce, frete, cep, calculadora de frete, frete sem cidade
 Requires at least: 5.0
-Tested up to: 7.2
 Stable tag: 1.3.3
 Requires PHP: 7.4
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires Plugins: woocommerce
 WC requires at least: 5.0
-WC tested up to: 11.4.1
 
 Permite calcular o frete no WooCommerce digitando apenas o CEP — sem precisar informar cidade ou estado.
+
+Não há smoke de runtime em WordPress/WooCommerce real declarado nesta versão; os headers acima descrevem apenas os requisitos.
 
 == Description ==
 
@@ -32,8 +32,8 @@ Após ativar o plugin, acesse **WooCommerce → Configurações → Entrega → 
 
 = Compatibilidade =
 
-* WordPress 7.2 (testado; mínimo 5.0)
-* WooCommerce 11.4.1 (testado; mínimo 5.0), com HPOS declarado
+* WordPress 5.0 ou superior (requisito declarado; sem smoke de runtime real nesta versão)
+* WooCommerce 5.0 ou superior, com compatibilidade HPOS declarada (requisito declarado; sem smoke de runtime real nesta versão)
 * PHP 7.4 ou superior
 
 == Installation ==
@@ -84,22 +84,19 @@ O plugin foi desenvolvido para o carrinho clássico (shortcode `[woocommerce_car
 == Changelog ==
 
 = 1.3.3 =
-* Removido o link secundário de doação: lojas com moeda BRL usam somente PIX e lojas com outras moedas usam somente PayPal, tanto no banner quanto no link Doar/Donate.
-* Tradução do fluxo PayPal em inglês com traduções em português do Brasil nos arquivos de idioma.
-
-= 1.3.2 =
-* Adicionado link Doar nas ações do plugin, sempre visível mesmo depois de fechar o banner.
-* O link abre o modal de doação via PIX na tela de plugins, com QR Code, chave e código copia e cola.
-
-= 1.3.1 =
-* Melhoria: texto do banner de apoio atualizado para um tom mais informal e conversacional em português do Brasil.
-
-= 1.3.0 =
-* Atualizado: testado e compatível com WordPress 7.2 e WooCommerce 11.4.1, com compatibilidade HPOS declarada.
-* Adicionado: registro de instalação e atualização nas options wcsowc_installed_at, wcsowc_updated_at e wcsowc_version.
-* Adicionado: contagem de pedidos pagos (processing e completed) desde a instalação via wc_get_orders(), compatível com HPOS e armazenamento legado, com cache de 12 horas.
-* Adicionado: banner administrativo de apoio via PIX para quem pode gerenciar a loja, com QR Code, chave, código copia e cola e opção de fechar permanentemente por usuário.
-* Adicionado: assets locais do banner (CSS, JavaScript e QR Code), sem carregamento de recursos externos.
+* Banner administrativo de apoio exibido somente após uso real (instalado há pelo menos 7 dias ou pelo menos 1 pedido pago); instalações antigas sem installed_at usam o fallback de metade do total de pedidos pagos.
+* Telas do banner restritas a dashboard, plugins e configurações do WooCommerce; contagem mostra o número exato de pedidos e o texto com zero pedidos não afirma que o plugin já ajudou a loja.
+* Fluxo de doação pela option base de moeda da loja (woocommerce_currency): BRL usa somente PIX (banner, modal e link Doar); outras moedas, vazias ou desconhecidas usam somente PayPal (banner e link Doar/Donate), sem modal/QR/chave PIX.
+* Removida a doação secundária: o PicPay foi removido do trunk e o Donate link do readme aponta para o PayPal.
+* Modal PIX com QR Code, chave PIX, código copia e cola e botões de copiar; renderizado no footer para continuar abrindo pelo link Doar mesmo após fechar o banner.
+* Link Doar/Donate nas ações do plugin, sempre visível para quem gerencia a loja e mesmo após fechar o banner; em BRL abre o modal PIX e em não-BRL abre o PayPal em nova aba; Configurações permanece e agora é string traduzível.
+* Copy informal em português do Brasil no PIX mantida; textos-fonte de toda a interface em inglês com tradução pt_BR.
+* i18n alinhado ao slug do WordPress.org calculo-do-frete-somente-com-o-cep-wc-brasil: .pot, .po e .mo compilado incluídos no repositório.
+* Registro de ciclo de vida nas options wcsowc_installed_at, wcsowc_updated_at e wcsowc_version; ativação nova grava installed_at, upgrades antigos sem a option preservam o fallback de metade do total.
+* Contagem de pedidos pagos (processing e completed) via wc_get_orders(), com cache de 12 horas e compatibilidade HPOS declarada.
+* Banner administrativo de apoio com fechamento permanente por usuário via AJAX e assets locais (CSS, JavaScript e QR Code), sem chamadas externas de rastreamento.
+* Desinstalação limpa options do plugin, user meta de fechamento do banner e transients de contagem de pedidos.
+* Lógica pública de cálculo do frete/CEP inalterada.
 
 = 1.2.0 =
 * Atualizado: testado e compatível com WordPress 6.9.4 e WooCommerce 9.x / 10.x.
@@ -123,16 +120,7 @@ O plugin foi desenvolvido para o carrinho clássico (shortcode `[woocommerce_car
 == Upgrade Notice ==
 
 = 1.3.3 =
-Lojas com moeda BRL mostram somente PIX; lojas com outras moedas mostram somente PayPal no banner e no link Doar/Donate.
-
-= 1.3.2 =
-Adiciona o link Doar nas ações do plugin na tela de Plugins, abrindo o modal PIX.
-
-= 1.3.1 =
-Atualização apenas do texto do banner de apoio, agora com tom mais informal. Sem mudanças de funcionamento.
-
-= 1.3.0 =
-Atualização de compatibilidade com WordPress 7.2 e WooCommerce 11.4.1, com registro de instalação e banner de apoio via PIX. Recomendada para todos os usuários.
+Adiciona o banner de apoio com fechamento por usuário, modal PIX e link Doar/Donate para quem gerencia a loja. Lojas com moeda BRL mostram somente PIX; outras moedas mostram somente PayPal. Recomendada para todos os usuários.
 
 = 1.2.0 =
 Atualização de compatibilidade com WordPress 6.9.4 e WooCommerce 9.x/10.x. Recomendada para todos os usuários.

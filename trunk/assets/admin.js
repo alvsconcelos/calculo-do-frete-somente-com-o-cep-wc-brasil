@@ -74,7 +74,7 @@
 
 	function setupModal( modal ) {
 		var copyStatus = modal.querySelector( '.wcsowc-copy-status' );
-		var copiedLabel = modal.getAttribute( 'data-copied-label' ) || 'Copiado!';
+		var copiedLabel = modal.getAttribute( 'data-copied-label' ) || 'Copied!';
 		var copyErrorLabel = modal.getAttribute( 'data-copy-error-label' ) || '';
 
 		modal.addEventListener( 'click', function ( event ) {
