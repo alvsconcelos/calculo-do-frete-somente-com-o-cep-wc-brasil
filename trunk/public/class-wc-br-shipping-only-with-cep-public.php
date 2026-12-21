@@ -78,7 +78,8 @@ class WC_Br_Shipping_Only_With_Cep_Public
 	public function apply_correct_state()
 	{
 		$country = 'BR';
-		$cep = isset($_POST['calc_shipping_postcode']) ? wc_clean($_POST['calc_shipping_postcode']) : '';
+		$raw_cep = isset($_POST['calc_shipping_postcode']) ? wp_unslash($_POST['calc_shipping_postcode']) : '';
+		$cep = is_scalar($raw_cep) ? wc_clean((string) $raw_cep) : '';
 		$cep = wc_format_postcode($cep, $country);
 		$state = $this->get_state_by_cep($cep);
 
@@ -283,7 +284,12 @@ class WC_Br_Shipping_Only_With_Cep_Public
 
 	public function cep_is_between($cep, $min, $max)
 	{
-		$cep = preg_replace('([^0-9])', '', sanitize_text_field($cep));
-		return ($cep >= $min && $cep <= $max);
+		$cep = preg_replace('/[^0-9]/', '', (string) $cep);
+
+		$cep_int = (int) $cep;
+		$min_int = (int) $min;
+		$max_int = (int) $max;
+
+		return ($cep_int >= $min_int && $cep_int <= $max_int);
 	}
 }

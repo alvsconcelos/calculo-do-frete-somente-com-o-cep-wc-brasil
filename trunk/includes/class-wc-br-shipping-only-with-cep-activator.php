@@ -30,7 +30,9 @@ class WC_Br_Shipping_Only_With_Cep_Activator {
 	 * @since    1.0.0
 	 */
 	public static function activate() {
+		require_once __DIR__ . '/class-wc-br-shipping-only-with-cep-lifecycle.php';
 
+		WC_Br_Shipping_Only_With_Cep_Lifecycle::activate();
 	}
 
 }

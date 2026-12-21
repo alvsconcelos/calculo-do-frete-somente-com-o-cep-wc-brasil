@@ -4,9 +4,6 @@
 # Composer dependencies (installed locally, not committed)
 vendor/
 
-# Compiled translation binaries (generated from .po files)
-*.mo
-
 # Node.js
 node_modules/
 

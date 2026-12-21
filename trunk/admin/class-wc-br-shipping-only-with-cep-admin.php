@@ -106,7 +106,15 @@ class WC_Br_Shipping_Only_With_Cep_Admin
 		// If Woocommerce is not active, deactivates itself. 
 		if (is_admin() && current_user_can('activate_plugins') &&  !is_plugin_active('woocommerce/woocommerce.php')) {
 			add_action('admin_notices', function () {
-				echo '<div class="error"> <p>Desculpe, mas o plugin <strong>Calculo do frete somente com o CEP - WC Brasil</strong> requer o <strong>Woocommerce</strong> ativo para funcionar corretamente.</p> </div>';
+				printf(
+					'<div class="error"> <p>%s</p> </div>',
+					sprintf(
+						/* translators: 1: plugin name in bold, 2: WooCommerce in bold. */
+						esc_html__('Sorry, but the %1$s plugin requires %2$s to be active to work correctly.', 'calculo-do-frete-somente-com-o-cep-wc-brasil'),
+						'<strong>Calculo do frete somente com o CEP - WC Brasil</strong>',
+						'<strong>WooCommerce</strong>'
+					)
+				);
 			});
 
 			deactivate_plugins(WC_BR_SHIPPING_ONLY_WITH_CEP_PATH);
@@ -119,10 +127,30 @@ class WC_Br_Shipping_Only_With_Cep_Admin
 
 	public function filter_plugin_links($links)
 	{
-		$url = admin_url('admin.php?page=wc-settings&tab=shipping&section=options#shippingonlywithcep_mask');
-		$settings_link = "<a href='$url'>Configurações</a>";
+		if (!is_array($links)) {
+			$links = array();
+		}
 
-		array_unshift($links, $settings_link);
+		$url = admin_url('admin.php?page=wc-settings&tab=shipping&section=options#shippingonlywithcep_mask');
+		$settings_link = '<a href="' . esc_url($url) . '">' . esc_html__('Settings', 'calculo-do-frete-somente-com-o-cep-wc-brasil') . '</a>';
+
+		// The Donate link uses the same capability check as the PIX modal/action handler.
+		if (!WC_Br_Shipping_Only_With_Cep_Donation_Notice::can_manage_store()) {
+			array_unshift($links, $settings_link);
+			return $links;
+		}
+
+		$label = esc_html__('Donate', 'calculo-do-frete-somente-com-o-cep-wc-brasil');
+
+		if (WC_Br_Shipping_Only_With_Cep_Donation_Notice::uses_pix_donation()) {
+			$donate_link = '<a href="#wcsowc-pix-modal" class="wcsowc-plugin-action-donate wcsowc-pix-open" aria-haspopup="dialog" aria-controls="wcsowc-pix-modal">'
+				. $label . '</a>';
+		} else {
+			$donate_link = '<a href="' . esc_url(WC_Br_Shipping_Only_With_Cep_Donation_Notice::PAYPAL_URL) . '" class="wcsowc-plugin-action-donate wcsowc-plugin-action-donate--paypal" target="_blank" rel="noopener noreferrer">'
+				. $label . '</a>';
+		}
+
+		array_unshift($links, $donate_link, $settings_link);
 		return $links;
 	}
 
@@ -135,8 +163,8 @@ class WC_Br_Shipping_Only_With_Cep_Admin
 		);
 
 		$fields[] = array(
-			'title'         => __('Ativar máscara no campo de CEP', 'wc-br-shipping-only-with-cep'),
-			'desc'          => __('Ativa a máscara de dígitos no campo de CEP.', 'wc-br-shipping-only-with-cep'),
+			'title'         => __('Enable CEP field mask', 'calculo-do-frete-somente-com-o-cep-wc-brasil'),
+			'desc'          => __('Enables the digit mask on the CEP field.', 'calculo-do-frete-somente-com-o-cep-wc-brasil'),
 			'id'            => 'shippingonlywithcep_mask',
 			'default'       => 'no',
 			'type'          => 'checkbox',
