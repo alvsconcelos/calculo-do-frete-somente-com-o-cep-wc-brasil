@@ -92,7 +92,7 @@ Testado com WordPress 7.2 e WooCommerce 11.4.1, incluindo HPOS ativado, fluxos d
 - Banner administrativo de apoio com fechamento permanente por usuário via AJAX e assets locais (CSS, JavaScript e QR Code), sem chamadas externas de rastreamento
 - Desinstalação limpa options do plugin (incluindo a opção da máscara de CEP), user meta de fechamento do banner e transients de contagem de pedidos
 - Verificação de segurança e compatibilidade com WordPress 7.2, WooCommerce 11.4.1 e PHP 8.x: AJAX de fechamento com nonce + capability (sem nopriv); sem caminhos de unserialize, eval ou include remoto
-- Correção da normalização de CEP: `preg_replace` com delimitadores válidos e comparação por inteiros, para comportamento estável no PHP 8
+- Reforço na normalização de CEP: `preg_replace` com delimitadores explícitos e comparação por inteiros, para comportamento estável no PHP 8
 - Compatibilidade confirmada com WordPress 7.2 e WooCommerce 11.4.1 (HPOS)
 - Lógica pública de cálculo do frete/CEP preservada (apenas o hardening de entrada do CEP)
 
