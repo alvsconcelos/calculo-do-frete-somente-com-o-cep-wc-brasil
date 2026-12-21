@@ -87,7 +87,7 @@ O plugin foi desenvolvido para o carrinho clássico (shortcode `[woocommerce_car
 * Banner administrativo de apoio exibido somente após uso real (instalado há pelo menos 7 dias ou pelo menos 1 pedido pago); instalações antigas sem installed_at usam o fallback de metade do total de pedidos pagos.
 * Telas do banner restritas a dashboard, plugins e configurações do WooCommerce; contagem mostra o número exato de pedidos e o texto com zero pedidos não afirma que o plugin já ajudou a loja.
 * Fluxo de doação pela option base de moeda da loja (woocommerce_currency): BRL usa somente PIX (banner, modal e link Doar); outras moedas, vazias ou desconhecidas usam somente PayPal (banner e link Doar/Donate), sem modal/QR/chave PIX.
-* Removida a doação secundária: o PicPay foi removido do trunk e o Donate link do readme aponta para o PayPal.
+* Removida a doação secundária do trunk e o Donate link do readme agora aponta para o PayPal.
 * Modal PIX com QR Code, chave PIX, código copia e cola e botões de copiar; renderizado no footer para continuar abrindo pelo link Doar mesmo após fechar o banner.
 * Link Doar/Donate nas ações do plugin, sempre visível para quem gerencia a loja e mesmo após fechar o banner; em BRL abre o modal PIX e em não-BRL abre o PayPal em nova aba; Configurações permanece e agora é string traduzível.
 * Copy informal em português do Brasil no PIX mantida; textos-fonte de toda a interface em inglês com tradução pt_BR.
