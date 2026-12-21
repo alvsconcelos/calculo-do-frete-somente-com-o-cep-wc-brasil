@@ -3,7 +3,7 @@
  * Lifecycle options, HPOS compatibility and paid orders count.
  *
  * @package WC_Br_Shipping_Only_With_Cep
- * @since   1.3.0
+ * @since   1.3.3
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -28,7 +28,7 @@ class WC_Br_Shipping_Only_With_Cep_Lifecycle {
 	 * A fresh activation records installed_at; reactivating an existing
 	 * installation preserves the original installation timestamp.
 	 *
-	 * @param int|null $timestamp Optional Unix timestamp (UTC) for tests or callers.
+	 * @param int|false|string|null $timestamp Optional positive Unix timestamp (int) for tests; other values use the current time.
 	 * @return void
 	 */
 	public static function activate( $timestamp = null ) {
@@ -43,12 +43,12 @@ class WC_Br_Shipping_Only_With_Cep_Lifecycle {
 	 * order fallback (half of total) remains in effect instead of pretending the
 	 * plugin was installed on update day.
 	 *
-	 * @param int|null $timestamp      Optional Unix timestamp (UTC) for tests or callers.
-	 * @param bool     $mark_installed Whether this is an activation that may set installed_at.
+	 * @param int|false|string|null $timestamp      Optional positive Unix timestamp (int) for tests; other values use the current time.
+	 * @param bool                  $mark_installed Whether this is an activation that may set installed_at.
 	 * @return void
 	 */
 	public static function record_lifecycle( $timestamp = null, $mark_installed = false ) {
-		$now = null === $timestamp ? time() : (int) $timestamp;
+		$now = static::resolve_timestamp( $timestamp );
 
 		$is_fresh_install = false === get_option( self::OPTION_INSTALLED_AT, false )
 			&& false === get_option( self::OPTION_UPDATED_AT, false )
@@ -63,12 +63,30 @@ class WC_Br_Shipping_Only_With_Cep_Lifecycle {
 	}
 
 	/**
+	 * Normalize a lifecycle timestamp.
+	 *
+	 * WordPress hooks pass false (activation) or an empty string (plugins_loaded)
+	 * to callbacks, so only an explicit positive integer is treated as a Unix
+	 * timestamp; everything else falls back to the current time.
+	 *
+	 * @param mixed $timestamp Timestamp candidate.
+	 * @return int
+	 */
+	private static function resolve_timestamp( $timestamp = null ) {
+		if ( is_int( $timestamp ) && $timestamp > 0 ) {
+			return $timestamp;
+		}
+
+		return time();
+	}
+
+	/**
 	 * Run the upgrade routine when the stored plugin version differs from the current version.
 	 *
 	 * Never creates installed_at: an old install upgrading without that option
 	 * keeps using the paid order fallback.
 	 *
-	 * @param int|null $timestamp Optional Unix timestamp (UTC) for tests or callers.
+	 * @param int|false|string|null $timestamp Optional positive Unix timestamp (int) for tests; other values use the current time.
 	 * @return void
 	 */
 	public static function maybe_upgrade( $timestamp = null ) {
@@ -82,7 +100,7 @@ class WC_Br_Shipping_Only_With_Cep_Lifecycle {
 	/**
 	 * Run maybe_upgrade only in admin requests, so frontend never touches lifecycle options.
 	 *
-	 * @param int|null $timestamp Optional Unix timestamp (UTC) for tests or callers.
+	 * @param int|false|string|null $timestamp Optional positive Unix timestamp (int) for tests; other values use the current time.
 	 * @return void
 	 */
 	public static function maybe_upgrade_if_admin( $timestamp = null ) {

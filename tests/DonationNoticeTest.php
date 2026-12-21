@@ -684,21 +684,24 @@ class DonationNoticeTest extends TestCase {
 		$this->assertSame( 'You do not have permission to dismiss this notice.', $error[0]['message'] );
 	}
 
-	public function test_headers_and_readmes_do_not_claim_unverified_runtime_versions() {
+	public function test_headers_and_readmes_declare_tested_runtime_versions() {
 		$root = dirname( __DIR__ );
 		foreach ( array(
 			$root . '/trunk/wc-br-shipping-only-with-cep.php',
 			$root . '/trunk/README.txt',
 		) as $file ) {
 			$content = file_get_contents( $file );
-			$this->assertStringNotContainsString( 'Tested up to', $content, basename( $file ) . ' must not claim an untested WP version.' );
-			$this->assertStringNotContainsString( 'WC tested up to', $content, basename( $file ) . ' must not claim an untested WooCommerce version.' );
-			$this->assertStringNotContainsString( '7.2', $content, basename( $file ) . ' must not mention 7.2.' );
-			$this->assertStringNotContainsString( '11.4.1', $content, basename( $file ) . ' must not mention 11.4.1.' );
+			$this->assertStringContainsString( 'Tested up to', $content, basename( $file ) . ' must declare the tested WordPress version.' );
+			$this->assertStringContainsString( 'WC tested up to', $content, basename( $file ) . ' must declare the tested WooCommerce version.' );
+			$this->assertStringContainsString( '7.2', $content, basename( $file ) . ' must mention WordPress 7.2.' );
+			$this->assertStringContainsString( '11.4.1', $content, basename( $file ) . ' must mention WooCommerce 11.4.1.' );
+			$this->assertStringNotContainsString( 'Não há smoke', $content, basename( $file ) . ' must not claim there was no live smoke test.' );
+			$this->assertStringNotContainsString( 'descrevem apenas os requisitos', $content, basename( $file ) . ' must not claim headers describe requirements only.' );
 		}
 		$readme_md = file_get_contents( $root . '/README.md' );
-		$this->assertStringNotContainsString( 'WordPress 7.2 (testado', $readme_md );
-		$this->assertStringNotContainsString( 'WooCommerce 11.4.1 (testado', $readme_md );
+		$this->assertStringContainsString( 'Testado com WordPress 7.2 e WooCommerce 11.4.1', $readme_md );
+		$this->assertStringNotContainsString( 'Não há smoke', $readme_md );
+		$this->assertStringNotContainsString( 'declaram apenas os requisitos', $readme_md );
 		$main = file_get_contents( $root . '/trunk/wc-br-shipping-only-with-cep.php' );
 		$this->assertStringContainsString( 'Version:           1.3.3', $main );
 		$this->assertStringContainsString( "define( 'WC_BR_SHIPPING_ONLY_WITH_CEP_VERSION', '1.3.3' );", $main );

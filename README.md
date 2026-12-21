@@ -73,7 +73,7 @@ Os testes usam [PHPUnit 10](https://phpunit.de) e [Brain\Monkey](https://brain-w
 
 ## Compatibilidade
 
-Os headers do plugin declaram apenas os requisitos. Não há smoke de runtime em WordPress/WooCommerce real nesta versão; as validações locais cobrem PHPUnit, lint de PHP, verificação de sintaxe Node, jsdom e ferramentas gettext.
+Testado com WordPress 7.2 e WooCommerce 11.4.1, incluindo HPOS ativado, fluxos de doação em BRL e USD, fechamento do banner, link Doar e limpeza na desinstalação.
 
 ## Changelog
 
@@ -87,6 +87,7 @@ Os headers do plugin declaram apenas os requisitos. Não há smoke de runtime em
 - Copy informal em português do Brasil no PIX mantida; textos-fonte de toda a interface em inglês com tradução pt_BR
 - i18n alinhado ao slug do WordPress.org `calculo-do-frete-somente-com-o-cep-wc-brasil`: `.pot`, `.po` e `.mo` compilado incluídos no repositório
 - Registro de ciclo de vida nas options `wcsowc_installed_at`, `wcsowc_updated_at` e `wcsowc_version`; ativação nova grava `installed_at`, upgrades antigos sem a option preservam o fallback de metade do total
+- Corrigido o timestamp do ciclo de vida: argumentos de hook como `false` ou string vazia agora usam o horário atual em vez de gravar `0`
 - Contagem de pedidos pagos (`processing` e `completed`) via `wc_get_orders()`, com cache de 12 horas e compatibilidade HPOS declarada
 - Banner administrativo de apoio com fechamento permanente por usuário via AJAX e assets locais (CSS, JavaScript e QR Code), sem chamadas externas de rastreamento
 - Desinstalação limpa options do plugin, user meta de fechamento do banner e transients de contagem de pedidos

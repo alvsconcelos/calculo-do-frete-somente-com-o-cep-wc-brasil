@@ -3,7 +3,7 @@
  * Admin donation notice with PIX (BRL) and PayPal (other currencies) flows.
  *
  * @package WC_Br_Shipping_Only_With_Cep
- * @since   1.3.0
+ * @since   1.3.3
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

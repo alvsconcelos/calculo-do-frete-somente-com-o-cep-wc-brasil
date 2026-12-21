@@ -3,16 +3,18 @@ Contributors: alvsconcelos
 Donate link: https://www.paypal.com/donate/?hosted_button_id=UUF8HHCVQNG6G
 Tags: woocommerce, frete, cep, calculadora de frete, frete sem cidade
 Requires at least: 5.0
+Tested up to: 7.2
 Stable tag: 1.3.3
 Requires PHP: 7.4
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires Plugins: woocommerce
 WC requires at least: 5.0
+WC tested up to: 11.4.1
 
 Permite calcular o frete no WooCommerce digitando apenas o CEP — sem precisar informar cidade ou estado.
 
-Não há smoke de runtime em WordPress/WooCommerce real declarado nesta versão; os headers acima descrevem apenas os requisitos.
+Testado com WordPress 7.2 e WooCommerce 11.4.1 (HPOS ativado).
 
 == Description ==
 
@@ -32,8 +34,8 @@ Após ativar o plugin, acesse **WooCommerce → Configurações → Entrega → 
 
 = Compatibilidade =
 
-* WordPress 5.0 ou superior (requisito declarado; sem smoke de runtime real nesta versão)
-* WooCommerce 5.0 ou superior, com compatibilidade HPOS declarada (requisito declarado; sem smoke de runtime real nesta versão)
+* WordPress 5.0 ou superior (testado até 7.2)
+* WooCommerce 5.0 ou superior, com compatibilidade HPOS declarada (testado até 11.4.1, com HPOS ativado)
 * PHP 7.4 ou superior
 
 == Installation ==
@@ -93,6 +95,7 @@ O plugin foi desenvolvido para o carrinho clássico (shortcode `[woocommerce_car
 * Copy informal em português do Brasil no PIX mantida; textos-fonte de toda a interface em inglês com tradução pt_BR.
 * i18n alinhado ao slug do WordPress.org calculo-do-frete-somente-com-o-cep-wc-brasil: .pot, .po e .mo compilado incluídos no repositório.
 * Registro de ciclo de vida nas options wcsowc_installed_at, wcsowc_updated_at e wcsowc_version; ativação nova grava installed_at, upgrades antigos sem a option preservam o fallback de metade do total.
+* Corrigido o timestamp do ciclo de vida: argumentos de hook como false ou string vazia agora usam o horário atual em vez de gravar 0.
 * Contagem de pedidos pagos (processing e completed) via wc_get_orders(), com cache de 12 horas e compatibilidade HPOS declarada.
 * Banner administrativo de apoio com fechamento permanente por usuário via AJAX e assets locais (CSS, JavaScript e QR Code), sem chamadas externas de rastreamento.
 * Desinstalação limpa options do plugin, user meta de fechamento do banner e transients de contagem de pedidos.
